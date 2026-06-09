@@ -1,0 +1,283 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/challenge_provider.dart';
+import '../../providers/leaderboard_provider.dart';
+import '../../providers/group_provider.dart';
+import '../../providers/competition_provider.dart';
+import '../../utils/colors.dart';
+import '../../utils/text_styles.dart';
+import '../../widgets/loading_widget.dart';
+import '../../widgets/error_widget.dart';
+import '../../widgets/challenge_card.dart';
+import '../../widgets/leaderboard_card.dart';
+import '../challenge/challenges_list_screen.dart';
+import '../leaderboard/leaderboard_screen.dart';
+import '../group/my_groups_screen.dart';
+import '../competition/competition_list_screen.dart';
+import '../submission/submission_history_screen.dart';
+
+class DashboardScreen extends StatefulWidget {
+  const DashboardScreen({Key? key}) : super(key: key);
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initializeData();
+    });
+  }
+
+  void _initializeData() {
+    final authProvider = context.read<AuthProvider>();
+    if (authProvider.currentUser != null) {
+      context.read<ChallengeProvider>().loadChallenges();
+      context.read<LeaderboardProvider>().loadIndividualLeaderboard();
+      context.read<GroupProvider>().loadUserGroups(authProvider.currentUser!.uid);
+      context.read<CompetitionProvider>().loadCompetitions();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<AuthProvider>(
+      builder: (context, authProvider, _) {
+        if (!authProvider.isLoggedIn || authProvider.currentUser == null) {
+          return Scaffold(
+            body: LoadingWidget(),
+          );
+        }
+
+        final user = authProvider.currentUser!;
+
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(
+              'Halo, ${user.fullName}!',
+              style: AppTextStyles.heading3,
+            ),
+            backgroundColor: AppColors.surface,
+            elevation: 0,
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.logout, color: AppColors.danger),
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('Logout'),
+                      content: const Text('Apakah Anda yakin ingin logout?'),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('Batal'),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            Navigator.pop(context);
+                            await authProvider.logout();
+                          },
+                          child: const Text('Logout'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+          body: IndexedStack(
+            index: _selectedIndex,
+            children: [
+              _buildHomeTab(user),
+              const ChallengesListScreen(),
+              const CompetitionListScreen(),
+              const MyGroupsScreen(),
+              const LeaderboardScreen(),
+            ],
+          ),
+          bottomNavigationBar: BottomNavigationBar(
+            currentIndex: _selectedIndex,
+            onTap: (index) {
+              setState(() {
+                _selectedIndex = index;
+              });
+            },
+            type: BottomNavigationBarType.fixed,
+            backgroundColor: AppColors.surface,
+            selectedItemColor: AppColors.primary,
+            unselectedItemColor: AppColors.textSecondary,
+            showUnselectedLabels: true,
+            items: const [
+              BottomNavigationBarItem(
+                icon: Icon(Icons.home),
+                label: 'Dashboard',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.quiz),
+                label: 'Tantangan',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.sports_esports),
+                label: 'Kompetisi',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.people),
+                label: 'Kelompok',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.leaderboard),
+                label: 'Leaderboard',
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildHomeTab(dynamic user) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildStatsCard(user),
+          const SizedBox(height: 24),
+          Text(
+            'Tantangan Terbaru',
+            style: AppTextStyles.heading3,
+          ),
+          const SizedBox(height: 12),
+          _buildLatestChallenges(),
+          const SizedBox(height: 24),
+          Text(
+            'Top 3 Leaderboard',
+            style: AppTextStyles.heading3,
+          ),
+          const SizedBox(height: 12),
+          _buildTopLeaderboard(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatsCard(dynamic user) {
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 32,
+              backgroundColor: AppColors.primaryLight,
+              child: const Icon(Icons.person, size: 32, color: AppColors.primary),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    user.fullName,
+                    style: AppTextStyles.labelLarge,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${user.totalPoints} Poin',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Peringkat: #${user.rank}',
+                    style: AppTextStyles.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLatestChallenges() {
+    return Consumer<ChallengeProvider>(
+      builder: (context, challengeProvider, _) {
+        if (challengeProvider.isLoading) {
+          return const LoadingWidget();
+        }
+
+        if (challengeProvider.challenges.isEmpty) {
+          return const EmptyStateWidget(
+            title: 'Tidak Ada Tantangan',
+            message: 'Belum ada tantangan yang tersedia saat ini',
+            icon: Icons.quiz_outlined,
+          );
+        }
+
+        final latestChallenges = challengeProvider.challenges.take(3).toList();
+
+        return Column(
+          children: List.generate(
+            latestChallenges.length,
+            (index) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: ChallengeCard(
+                challenge: latestChallenges[index],
+                onTap: () {
+                  // Navigate to challenge detail
+                },
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildTopLeaderboard() {
+    return Consumer<LeaderboardProvider>(
+      builder: (context, leaderboardProvider, _) {
+        if (leaderboardProvider.isLoading) {
+          return const LoadingWidget();
+        }
+
+        if (leaderboardProvider.individualLeaderboard.isEmpty) {
+          return const EmptyStateWidget(
+            title: 'Leaderboard Kosong',
+            message: 'Belum ada data peringkat',
+            icon: Icons.leaderboard_outlined,
+          );
+        }
+
+        final topThree = leaderboardProvider.individualLeaderboard.take(3).toList();
+
+        return Column(
+          children: List.generate(
+            topThree.length,
+            (index) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: LeaderboardCard(
+                entry: topThree[index],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

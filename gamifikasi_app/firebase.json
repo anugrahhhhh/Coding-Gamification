@@ -1,0 +1,29 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "gamifikasi-app-f82f9",
+          "appId": "1:264214049852:android:e3d2e23f9716319e68bf39",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "gamifikasi-app-f82f9",
+          "configurations": {
+            "android": "1:264214049852:android:e3d2e23f9716319e68bf39",
+            "ios": "1:264214049852:ios:d5b2f7fa6dab9c1068bf39",
+            "macos": "1:264214049852:ios:d5b2f7fa6dab9c1068bf39",
+            "web": "1:264214049852:web:96ea9137d50fb53e68bf39",
+            "windows": "1:264214049852:web:a449406a1ad5e05b68bf39"
+          }
+        }
+      }
+    }
+  }
+}
